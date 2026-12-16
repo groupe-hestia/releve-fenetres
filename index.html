@@ -338,8 +338,9 @@ const nVant=w=>Math.min(4,Math.max(2,+w.cVant||2));
 function mobs(w){const n=nVant(w);if(typeof w.cMobs==='string'&&w.cMobs.length===n&&w.cMobs.includes('1'))return[...w.cMobs].map(c=>c==='1');
   const a=Array(n).fill(false),c=w.cMob||'G';if(n===4){if(c!=='D')a[1]=true;if(c!=='G')a[2]=true}else{if(c!=='D')a[0]=true;if(c!=='G')a[n-1]=true}return a}
 function mobDir(a){const n=a.length;return a.map((m,i)=>{if(!m)return 0;const fl=i>0&&!a[i-1],fr=i<n-1&&!a[i+1];
-  if(fl&&!fr)return-1;if(fr&&!fl)return 1;return i<n/2?1:-1})}
+  if(fl&&!fr)return-1;if(fr&&!fl)return 1;if(i>0&&i<n-1)return 2;return i===0?1:-1})}
 const mobTxt=w=>{const a=mobs(w),k=a.filter(Boolean).length,f=a.length-k;return`${k} coulissant${k>1?'s':''}`+(f?` + ${f} fixe${f>1?'s':''}`:'')+' ('+a.map((m,i)=>'V'+(i+1)+(m?' coul.':' fixe')).join(', ')+')'};
+const mobSens=w=>mobDir(mobs(w)).map((s_,i)=>s_?'V'+(i+1)+(s_===2?' ↔':s_===1?' →':' ←'):'').filter(Boolean).join(' · ');;
 const isBSO=w=>/BSO/.test(w.volet||'');
 const cI=(w,d)=>w.coulInt||d.coulInt||'à préciser',cE=(w,d)=>w.coulExt||d.coulExt||'à préciser';
 function lib(w,d){const p=prodOf(w);
@@ -403,7 +404,7 @@ function elev2(w,R){
     const ord=[...Array(n).keys()].sort((a,b)=>mob.has(a)-mob.has(b));
     for(const i of ord){const x=fr+i*(pw-ov);rc(x,fr,pw,ih,'var(--woodm)');rc(x+fr,fr+fr,pw-2*fr,ih-2*fr,'var(--glass)',sw*.6);
       const cx=x+pw/2,cy=fr+ih/2;
-      if(mob.has(i)){const s_=mob.get(i),L=pw*.22;arrow(cx-s_*L,cy,cx+s_*L)}else t(cx,cy+fs*.3,'FIXE','middle',fs*.8)}
+      if(mob.has(i)){const s_=mob.get(i),L=pw*.22;if(s_===2){arrow(cx,cy,cx+L);arrow(cx,cy,cx-L)}else arrow(cx-s_*L,cy,cx+s_*L)}else t(cx,cy+fs*.3,'FIXE','middle',fs*.8)}
     dim(0,-m*.45,W,-m*.45,mm(W));dim(-m*.45,0,-m*.45,H,mm(H));
     t(W/2,H+m*.45,`${n} vantaux d'environ ${mm(Math.round(pw))} mm`,'middle',fs*.8);
   }else{const g=R.geo,hi=g.hi,dh=H-hi,x=g.x,gl=/vitr|verre/i.test(w.pModele||'')?'var(--glass)':'var(--woodl)';
@@ -566,7 +567,7 @@ function renderRes(){const d=cur();if(!d||!$('#res'))return;const w=d.windows[st
   else{K('Couleurs','int. '+esc(cI(w,d))+' · ext. '+esc(cE(w,d))+(m==='pvc'&&d.capot?' · capot alu':''));
     if(p==='porte'){K('Modèle',esc(w.pModele||'à préciser'));K('Ouverture','paumelles à '+(w.sens==='G'?'gauche':'droite')+' · vers l\''+(w.pOuv==='ext'?'extérieur':'intérieur'));K('Serrure',esc(w.pSerr)+' · '+esc(w.pPoig));K('Seuil',esc(w.cSeuil));
       if(R.geo&&(R.geo.nf||R.geo.hi))K('Composition',`porte ${mm(R.geo.lv)} mm`+(R.geo.nf?` · ${R.geo.nf} fixe${R.geo.nf>1?'s':''} de ${mm(Math.round(R.geo.fw))} mm`:'')+(R.geo.hi?` · imposte ${mm(R.geo.hi)} mm`:''));K('Vitrage',esc(w.vitType))}
-    else{if(p==='coul'){K('Vantaux',esc(mobTxt(w)));K('Seuil',esc(w.cSeuil))}
+    else{if(p==='coul'){K('Vantaux',esc(mobTxt(w)));K('Sens',esc(mobSens(w)));K('Seuil',esc(w.cSeuil))}
       K('Allège',w.allege!==''?mm(num(w.allege))+' mm':'à relever');
       K('Poignée',w.hPoignee?mm(num(w.hPoignee))+' mm du sol'+(num(w.allege)>0&&num(w.hPoignee)>num(w.allege)?' · '+mm(num(w.hPoignee)-num(w.allege))+' mm depuis l\'appui':''):'hauteur standard');
       K('Vitrage',esc(w.vitType)+(d.pbois?' · petits bois':''));K(isBSO(w)?'Brise-soleil':'Volet roulant',volTxt(w))}
