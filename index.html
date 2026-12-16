@@ -334,12 +334,18 @@ const PX={mat:'',coulInt:'',coulExt:'',cVant:'2',cMob:'G',cType:COULT[0],cSeuil:
   gRet:'',gEcG:'',gEcD:'',gProf:'',gMotif:GMOTIF[0],gFin:GFIN[0],gMan:GMAN[0],gTel:'2',gHub:false,gPort:false,gPrise:false,gDev:false};
 const prodOf=w=>w.prod||(w.type==='porte'?'porte':'fen');
 const matOf=(w,d)=>w.mat||d.mat;
+const nVant=w=>Math.min(4,Math.max(2,+w.cVant||2));
+function mobs(w){const n=nVant(w);if(typeof w.cMobs==='string'&&w.cMobs.length===n&&w.cMobs.includes('1'))return[...w.cMobs].map(c=>c==='1');
+  const a=Array(n).fill(false),c=w.cMob||'G';if(n===4){if(c!=='D')a[1]=true;if(c!=='G')a[2]=true}else{if(c!=='D')a[0]=true;if(c!=='G')a[n-1]=true}return a}
+function mobDir(a){const n=a.length;return a.map((m,i)=>{if(!m)return 0;const fl=i>0&&!a[i-1],fr=i<n-1&&!a[i+1];
+  if(fl&&!fr)return-1;if(fr&&!fl)return 1;return i<n/2?1:-1})}
+const mobTxt=w=>{const a=mobs(w),k=a.filter(Boolean).length,f=a.length-k;return`${k} coulissant${k>1?'s':''}`+(f?` + ${f} fixe${f>1?'s':''}`:'')+' ('+a.map((m,i)=>'V'+(i+1)+(m?' coul.':' fixe')).join(', ')+')'};
 const isBSO=w=>/BSO/.test(w.volet||'');
 const cI=(w,d)=>w.coulInt||d.coulInt||'à préciser',cE=(w,d)=>w.coulExt||d.coulExt||'à préciser';
 function lib(w,d){const p=prodOf(w);
   if(p==='garage')return'Porte de garage sectionnelle';
   const m=MATN[matOf(w,d)];
-  if(p==='coul')return`${w.cType||COULT[0]} ${m.toLowerCase()==='aluminium'?'alu':m}, ${w.cVant||2} vantaux`;
+  if(p==='coul')return`${w.cType||COULT[0]} ${m.toLowerCase()==='aluminium'?'alu':m}, ${nVant(w)} vantaux dont ${mobs(w).filter(Boolean).length} coulissant${mobs(w).filter(Boolean).length>1?'s':''}`;
   if(p==='porte')return`Porte d'entrée ${m==='Aluminium'?'alu':m}${matOf(w,d)!=='bois'&&w.pComp&&w.pComp!==PCOMP[0]?' + '+w.pComp.toLowerCase():''}`;
   return`${TYPES[w.type==='porte'?'double':w.type]||''} ${m==='Aluminium'?'alu':m}`}
 function mixTxt(d){const c=new Map();for(const w of d.windows){const p=prodOf(w),m=matOf(w,d),mm_=m==='alu'?'alu':MATN[m],q=Math.max(1,Math.round(num(w.qte)||1));
@@ -392,9 +398,8 @@ function elev2(w,R){
     if(w.gPort){const pw=Math.min(900,W*.3);o.push(`<rect x="${W/2-pw/2}" y="${H-Math.min(1950,H*.92)}" width="${pw}" height="${Math.min(1950,H*.92)}" ${ds}/>`);t(W/2,H-fs*.8,'portillon','middle',fs*.7,0,'var(--ink)')}
     dim(0,-m*.45,W,-m*.45,mm(W));dim(-m*.45,0,-m*.45,H,mm(H));
     t(W/2,H+m*.45,`retombée ${w.gRet?mm(num(w.gRet)):'?'} · écoinçons G ${w.gEcG?mm(num(w.gEcG)):'?'} / D ${w.gEcD?mm(num(w.gEcD)):'?'}`,'middle',fs*.8);
-  }else if(k==='coul'){const n=Math.min(4,Math.max(2,+w.cVant||2)),iw=W-2*fr,ih=H-2*fr,ov=fr*.9,pw=(iw+(n-1)*ov)/n,mob=new Map();
-    const c=w.cMob||'G';
-    if(n===4){if(c!=='D')mob.set(1,-1);if(c!=='G')mob.set(2,1)}else{if(c!=='D')mob.set(0,1);if(c!=='G')mob.set(n-1,-1)}
+  }else if(k==='coul'){const n=nVant(w),iw=W-2*fr,ih=H-2*fr,ov=fr*.9,pw=(iw+(n-1)*ov)/n,mob=new Map();
+    mobDir(mobs(w)).forEach((s_,i)=>{if(s_)mob.set(i,s_)});
     const ord=[...Array(n).keys()].sort((a,b)=>mob.has(a)-mob.has(b));
     for(const i of ord){const x=fr+i*(pw-ov);rc(x,fr,pw,ih,'var(--woodm)');rc(x+fr,fr+fr,pw-2*fr,ih-2*fr,'var(--glass)',sw*.6);
       const cx=x+pw/2,cy=fr+ih/2;
@@ -510,7 +515,7 @@ function formW(w,d){const p=prodOf(w),m=matOf(w,d),bois=m==='bois',t=w.type==='p
       ${t==='triple'?`<label>Principal de la paire<select data-w="sens2" data-rw="1"><option value="G"${w.sens2==='G'?' selected':''}>Gauche</option><option value="D"${w.sens2!=='G'?' selected':''}>Droit</option></select></label>${inp('axe','Axe montant intermédiaire, depuis le bord côté vantail seul (mm)',w.axe,'num','tiers de la largeur')}`:''}</div>`:''}</fieldset>`;
   if(p==='coul')h+=`<fieldset><legend>Baie coulissante</legend>${seg('cType',w.cType,COULT.map(x=>[x,x]))}
      ${sub('Nombre de vantaux')}${seg('cVant',String(w.cVant),[['2','2 vantaux'],['3','3 vantaux'],['4','4 vantaux']])}
-     ${sub('Vantail mobile (vu de l\'intérieur)')}${seg('cMob',w.cMob,[['G','Gauche'],['D','Droit'],['T','Les deux']])}
+     ${sub('Vantaux coulissants, vus de l\'intérieur et de gauche à droite : touche chaque vantail pour le passer en coulissant ou en fixe')}<div class="seg">${mobs(w).map((m,i)=>`<button type="button" data-act="cmob" data-i="${i}" aria-pressed="${m}">Vantail ${i+1} : ${m?'coulissant':'fixe'}</button>`).join('')}</div>
      ${sub('Seuil')}${seg('cSeuil',w.cSeuil,SEUILS.map(x=>[x,x]))}</fieldset>`;
   if(p==='porte')h+=`<fieldset><legend>Porte d'entrée</legend>
      ${bois?'':`${seg('pComp',w.pComp,PCOMP.map(x=>[x,x]))}`}
@@ -561,7 +566,7 @@ function renderRes(){const d=cur();if(!d||!$('#res'))return;const w=d.windows[st
   else{K('Couleurs','int. '+esc(cI(w,d))+' · ext. '+esc(cE(w,d))+(m==='pvc'&&d.capot?' · capot alu':''));
     if(p==='porte'){K('Modèle',esc(w.pModele||'à préciser'));K('Ouverture','paumelles à '+(w.sens==='G'?'gauche':'droite')+' · vers l\''+(w.pOuv==='ext'?'extérieur':'intérieur'));K('Serrure',esc(w.pSerr)+' · '+esc(w.pPoig));K('Seuil',esc(w.cSeuil));
       if(R.geo&&(R.geo.nf||R.geo.hi))K('Composition',`porte ${mm(R.geo.lv)} mm`+(R.geo.nf?` · ${R.geo.nf} fixe${R.geo.nf>1?'s':''} de ${mm(Math.round(R.geo.fw))} mm`:'')+(R.geo.hi?` · imposte ${mm(R.geo.hi)} mm`:''));K('Vitrage',esc(w.vitType))}
-    else{if(p==='coul'){K('Vantail mobile',w.cMob==='T'?'les deux':w.cMob==='D'?'droit':'gauche');K('Seuil',esc(w.cSeuil))}
+    else{if(p==='coul'){K('Vantaux',esc(mobTxt(w)));K('Seuil',esc(w.cSeuil))}
       K('Allège',w.allege!==''?mm(num(w.allege))+' mm':'à relever');
       K('Poignée',w.hPoignee?mm(num(w.hPoignee))+' mm du sol'+(num(w.allege)>0&&num(w.hPoignee)>num(w.allege)?' · '+mm(num(w.hPoignee)-num(w.allege))+' mm depuis l\'appui':''):'hauteur standard');
       K('Vitrage',esc(w.vitType)+(d.pbois?' · petits bois':''));K(isBSO(w)?'Brise-soleil':'Volet roulant',volTxt(w))}
@@ -642,6 +647,7 @@ document.addEventListener('click',async e=>{
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Relevé '+(d.client||''),text:`Relevé de mesures : ${d.client||''}${d.chantier?' – '+d.chantier:''} (${d.windows.length} menuiseries)`});d.sentAt=Date.now();save(true);renderEnvoyer()}catch(err){if(err.name!=='AbortError')download(f)}}
     else{download(f)}}
   else if(a==='dl'&&d){download(new File([payload(d)],fname(d),{type:'text/plain'}));d.sentAt=Date.now();save(true);renderEnvoyer()}
+  else if(a==='cmob'&&d){const w=d.windows[st.wi],m=mobs(w),i=+b.dataset.i;m[i]=!m[i];if(!m.some(Boolean)){toast('Il faut au moins un vantail coulissant');return}w.cMobs=m.map(x=>x?'1':'0').join('');touch();renderSaisie()}
   else if(a==='imp')$('#file').click();
   else if(a==='install'&&installEvt){installEvt.prompt();installEvt=null}
 });
