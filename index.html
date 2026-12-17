@@ -325,13 +325,15 @@ function save(now){clearTimeout(tSave);const f=()=>{try{localStorage.setItem(KEY
 function touch(){const d=cur();if(d)d.updatedAt=Date.now();save()}
 const MATS=[['bois','Bois'],['pvc','PVC'],['alu','Aluminium']],MATN={bois:'Bois',pvc:'PVC',alu:'Aluminium'};
 const VITS=['Double standard','Double phonique (Silence)','Triple','Feuilleté sécurité','Autre (voir notes)'],VOLETS=['Aucun','Coffre monobloc sur la fenêtre','Coffre extérieur / rénovation','Volet existant conservé','Brise-soleil orientable (BSO)'],LAMES=['PA 39','PA 43','PA 52','À définir'],MANS=['Manivelle','Moteur filaire','Moteur radio','Moteur solaire','Sangle','Préparé pour moteur'],MARQ=['Somfy','Selve','Mobilus','Brauckter','À définir'];
+const POIGC=['Comme la menuiserie','Blanc','Argent','Titane','Noir','À définir'],VCMD=['Émetteur mural (type Amy)','Télécommande','Mural + télécommande','Interrupteur filaire','À définir'],VCOUL=['Comme l\'extérieur des menuiseries','Blanc','Autre (voir notes)'];
+const GOUV=['Ouverture au plafond (standard)','Ouverture latérale'],GMARQ=['Somfy io','Sommer','À définir'];
 const isMot=w=>/^Moteur/.test(w.vMan||'');
 const PRODS=[['fen','Fenêtre / porte-fenêtre'],['coul','Baie coulissante'],['porte',"Porte d'entrée"],['garage','Porte de garage sectionnelle']];
 const COULT=['Coulissant','Levant-coulissant','À galandage'],SEUILS=['Seuil standard','Seuil encastré / PMR'];
 const PCOMP=['Porte seule','Fixe latéral à gauche','Fixe latéral à droite','Deux fixes latéraux'],PSERR=['Multipoint à relevage','Multipoint automatique','Motorisée / connectée','À définir'],PPOIG=['Béquille des deux côtés','Barre de tirage extérieure','Bouton fixe extérieur','À définir'];
 const GMOTIF=['Rainures horizontales','Lisse (sans rainure)','Micro-rainuré','Cassettes','À définir'],GFIN=['Woodgrain (veiné bois)','Lisse','Sablé / structuré','À définir'],GMAN=['Moteur avec télécommandes','Manuelle','Préparée pour moteur'];
 const PX={vitTxt:'',mat:'',coulInt:'',coulExt:'',cVant:'2',cMob:'G',cType:COULT[0],cSeuil:SEUILS[0],pComp:PCOMP[0],pLv:'',pImp:false,pImpH:'',pModele:'',pOuv:'int',pSerr:PSERR[0],pPoig:PPOIG[0],
-  gRet:'',gEcG:'',gEcD:'',gProf:'',gMotif:GMOTIF[0],gFin:GFIN[0],gMan:GMAN[0],gTel:'2',gHub:false,gPort:false,gPrise:false,gDev:false};
+  gRet:'',gEcG:'',gEcD:'',gProf:'',gMotif:GMOTIF[0],gFin:GFIN[0],gMan:GMAN[0],gOuv:GOUV[0],gMarque:GMARQ[0],gTel:'2',gHub:false,gPort:false,gPrise:false,gDev:false};
 const prodOf=w=>w.prod||(w.type==='porte'?'porte':'fen');
 const matOf=(w,d)=>w.mat||d.mat;
 const nVant=w=>Math.min(4,Math.max(2,+w.cVant||2));
@@ -374,11 +376,16 @@ function calc(w,d){const p=prodOf(w),m=matOf(w,d);
   R.ok=true;const warn=t=>al.push({n:'warn',t});
   if(p!=='garage'&&vitA(w)&&!String(w.vitTxt||'').trim())warn('Vitrage « Autre » : précise le vitrage voulu.');
   if(p==='garage'){if(!(num(w.gRet)>0))warn('Retombée de linteau à relever (hauteur libre au-dessus de la baie).');
+    if(w.gOuv===GOUV[1])warn('Ouverture latérale : vérifier la place sur le côté (écoinçon côté refoulement).');
     if(!(num(w.gEcG)>0)||!(num(w.gEcD)>0))warn('Écoinçons gauche et droit à relever (place de chaque côté de la baie).');
     if(!(num(w.gProf)>0))warn('Profondeur libre sous plafond à relever (recul de la porte ouverte et du moteur).');
     if(w.gMan===GMAN[0]&&!w.gPrise)warn('Motorisée : pas de prise électrique au plafond, à prévoir.')}
   if(p==='coul'){const n=+w.cVant||2;if(M.W/n<500)warn(`Vantaux d'environ ${mm(M.W/n)} mm de large : vérifier le nombre de vantaux.`);
-    if(m!=='alu')warn(`Coulissant en ${MATN[m]} : vérifier que c'est bien voulu (le plus souvent en aluminium).`)}
+    if(m!=='alu')warn(`Coulissant en ${MATN[m]} : vérifier que c'est bien voulu (le plus souvent en aluminium).`);
+    if(m==='alu'&&w.cType===COULT[0]&&/^Triple/.test(w.vitType||''))warn('Triple vitrage impossible en coulissant simple alu (32 mm maxi) : passer en levant-coulissant ou en double vitrage.');
+    const sv=M.W/n*M.H/1e6;if(sv>3.5)warn(`Vantaux d'environ ${dec(sv,1)} m² : trop grands pour le fournisseur, prévoir ${n<4?'4 vantaux':'une autre composition'}.`);
+    if(w.cSeuil===SEUILS[1]&&w.cType===COULT[1])warn('Seuil bas en levant-coulissant : pas toujours possible, à confirmer avec le fournisseur.');
+    if(!(num(w.hPoignee)>0))warn('Hauteur de poignée à préciser : sur un coulissant, elle est placée au milieu du vantail si on ne dit rien.')}
   if(p==='porte'){const g=porteGeo(w,M.W,M.H);R.geo=g;if(g.auto)warn(`Largeur de la porte (hors fixe) non saisie : ${mm(g.lv)} mm pris pour le dessin.`);
     if(g.nf&&g.fw<150)al.push({n:'err',t:'Fixe latéral de moins de 150 mm : vérifier la largeur de la porte.'});
     if(!String(w.pModele||'').trim())warn('Modèle ou motif de la porte à préciser.')}
@@ -423,7 +430,7 @@ function elev2(w,R){
   }
   return`<svg class="elev" viewBox="${-m} ${-m*.8} ${W+m*1.6} ${H+m*1.9}" role="img" aria-label="Élévation cotée, vue de l'intérieur"><defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${fs/sw*.35}" markerHeight="${fs/sw*.35}" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M0,1 L9,5 L0,9 z" fill="var(--blue)"/></marker></defs>${o.join('')}</svg>`}
 
-const WX={allege:'',hPoignee:'',vitType:VITS[0],volet:VOLETS[0],vLame:LAMES[0],vMan:MANS[0],vMarque:MARQ[0],...PX},DX={mat:'bois',coulInt:'',coulExt:'',capot:false,pbois:false,pboisTxt:''};
+const WX={allege:'',hPoignee:'',vitType:VITS[0],volet:VOLETS[0],vLame:LAMES[0],vMan:MANS[0],vMarque:MARQ[0],vCmd:VCMD[0],vCoul:VCOUL[0],...PX},DX={mat:'bois',coulInt:'',coulExt:'',capot:false,paumC:false,poigC:POIGC[0],pbois:false,pboisTxt:''};
 const fix=d=>{for(const k in DX)if(d[k]===undefined)d[k]=DX[k];for(const w of d.windows)for(const k in WX)if(w[k]===undefined)w[k]=WX[k];return d};
 const hasV=w=>w.volet&&w.volet!==VOLETS[0]&&w.volet!==VOLETS[3];
 const newWin=(i,src)=>Object.assign({id:uid(),...WX,prod:'fen',rep:'F'+i,piece:'',type:'double',ouv:'OB',sens:'D',sens2:'D',qte:1,mode:'tableau',L:['','',''],H:['','',''],D:['',''],
@@ -487,6 +494,8 @@ function renderSaisie(){
    <fieldset style="margin-top:12px"><legend>Matériau principal du chantier</legend><p class="muted" style="margin:0 0 8px">Il se change ensuite menuiserie par menuiserie : baie coulissante alu, porte d'entrée alu ou PVC, porte de garage…</p><div class="seg">${MATS.map(([k,l])=>`<button type="button" data-dseg="mat" data-v="${k}" aria-pressed="${d.mat===k}">${l}</button>`).join('')}</div>
     <div class="f w2" style="margin-top:10px"><label>Couleur intérieure<input data-d="coulInt" value="${esc(d.coulInt)}" placeholder="blanc, RAL 9016, chêne…"></label><label>Couleur extérieure<input data-d="coulExt" value="${esc(d.coulExt)}" placeholder="RAL 7016, anthracite…"></label>
      ${d.mat==='pvc'||d.windows.some(x=>x.mat==='pvc')?`<label class="ck"><input type="checkbox" data-d="capot" data-re="1"${d.capot?' checked':''}>Capotage alu extérieur (menuiseries PVC)</label>`:''}
+     ${d.mat!=='bois'||d.windows.some(x=>x.mat&&x.mat!=='bois')?`<label class="ck"><input type="checkbox" data-d="paumC" data-re="1"${d.paumC?' checked':''}>Paumelles cachées (fenêtres PVC et alu)</label>
+     <label>Couleur des poignées<select data-d="poigC">${optS(POIGC,d.poigC)}</select></label>`:''}
      <label class="ck"><input type="checkbox" data-d="pbois" data-re="1"${d.pbois?' checked':''}>Petits bois dans le vitrage</label>
      ${d.pbois?`<label>Petits bois : type et disposition<input data-d="pboisTxt" value="${esc(d.pboisTxt)}" placeholder="incorporés 26 mm blancs, 1 vertical + 2 horizontaux"></label>`:''}</div></fieldset>
    <label style="margin-top:10px">Notes générales (accès, étage, stationnement…)<textarea data-d="notes">${esc(d.notes||'')}</textarea></label>
@@ -519,7 +528,8 @@ function formW(w,d){const p=prodOf(w),m=matOf(w,d),bois=m==='bois',t=w.type==='p
   if(p==='coul')h+=`<fieldset><legend>Baie coulissante</legend>${seg('cType',w.cType,COULT.map(x=>[x,x]))}
      ${sub('Nombre de vantaux')}${seg('cVant',String(w.cVant),[['2','2 vantaux'],['3','3 vantaux'],['4','4 vantaux']])}
      ${sub('Vantaux coulissants, vus de l\'intérieur et de gauche à droite : touche chaque vantail pour le passer en coulissant ou en fixe')}<div class="seg">${mobs(w).map((m,i)=>`<button type="button" data-act="cmob" data-i="${i}" aria-pressed="${m}">Vantail ${i+1} : ${m?'coulissant':'fixe'}</button>`).join('')}</div>
-     ${sub('Seuil')}${seg('cSeuil',w.cSeuil,SEUILS.map(x=>[x,x]))}</fieldset>`;
+     ${sub('Seuil')}${seg('cSeuil',w.cSeuil,SEUILS.map(x=>[x,x]))}
+     <p class="muted" style="margin:10px 0 0">Bon à savoir : en aluminium, le triple vitrage n'existe qu'en levant-coulissant. Au-delà d'environ 2,50 m de large, prévoir 4 vantaux.</p></fieldset>`;
   if(p==='porte')h+=`<fieldset><legend>Porte d'entrée</legend>
      ${bois?'':`${seg('pComp',w.pComp,PCOMP.map(x=>[x,x]))}`}
      <div class="f w2" style="margin-top:10px">${GD('sens',w.sens,'Paumelles (vu de l\'intérieur)')}
@@ -530,17 +540,18 @@ function formW(w,d){const p=prodOf(w),m=matOf(w,d),bois=m==='bois',t=w.type==='p
       <label>Serrure<select data-w="pSerr">${optS(PSERR,w.pSerr)}</select></label><label>Poignée<select data-w="pPoig">${optS(PPOIG,w.pPoig)}</select></label>
      </div>${sub('Seuil')}${seg('cSeuil',w.cSeuil,SEUILS.map(x=>[x,x]))}</fieldset>`;
   if(p==='garage')h+=`<fieldset><legend>Porte de garage sectionnelle</legend>
+     ${sub('Ouverture')}${seg('gOuv',w.gOuv,GOUV.map(x=>[x,x]))}
      ${sub('Motif des panneaux')}${seg('gMotif',w.gMotif,GMOTIF.map(x=>[x,x]))}
      ${sub('Finition de surface')}${seg('gFin',w.gFin,GFIN.map(x=>[x,x]))}
      ${sub('Manœuvre')}${seg('gMan',w.gMan,GMAN.map(x=>[x,x]))}
-     <div class="f w2" style="margin-top:10px">${w.gMan===GMAN[0]?`${inp('gTel','Nombre de télécommandes',w.gTel)}<label>Marque du moteur<select data-w="vMarque">${optS(MARQ,w.vMarque)}</select></label>`:''}
+     <div class="f w2" style="margin-top:10px">${w.gMan===GMAN[0]?`${inp('gTel','Nombre de télécommandes',w.gTel)}<label>Moteur<select data-w="gMarque">${optS(GMARQ,w.gMarque)}</select></label>`:''}
       ${ck('gHub','Hublots',w.gHub)}${ck('gPort','Portillon intégré',w.gPort)}${ck('gPrise','Prise électrique présente au plafond',w.gPrise)}${ck('gDev','Garage sans autre accès : déverrouillage extérieur',w.gDev)}</div></fieldset>`;
   h+=`<fieldset><legend>${p==='garage'?'Cotes de la baie finie (mm)':'Cotes relevées (mm)'}</legend>${p==='garage'?'':seg('mode',w.mode,[['tableau','Cote tableau'],['dormant','Cote dormant directe']])}
      ${w.mode==='dormant'&&p!=='garage'?`<div class="f" style="margin-top:10px">${inp('Wd','Largeur dormant',w.Wd)}${inp('Hd','Hauteur dormant',w.Hd)}</div>`:`
      <div class="f" style="margin-top:10px">${inp('L.0','Largeur en haut',w.L[0])}${inp('L.1','Largeur au milieu',w.L[1])}${inp('L.2','Largeur en bas',w.L[2])}</div>
      <div class="f" style="margin-top:10px">${inp('H.0','Hauteur à gauche',w.H[0])}${inp('H.1','Hauteur au milieu',w.H[1])}${inp('H.2','Hauteur à droite',w.H[2])}</div>
      <div class="f" style="margin-top:10px">${inp('D.0','Diagonale 1',w.D[0])}${inp('D.1','Diagonale 2',w.D[1])}${p==='garage'?'':inp('jeuL','Jeu de pose par côté',w.jeuL)+inp('jeuH','Jeu de pose en hauteur (total)',w.jeuH)}</div>`}
-     ${p==='garage'?`<div class="f w2" style="margin-top:10px">${inp('gRet','Retombée de linteau (baie → plafond)',w.gRet)}${inp('gProf','Profondeur libre sous plafond',w.gProf)}${inp('gEcG','Écoinçon gauche (vu de l\'intérieur)',w.gEcG)}${inp('gEcD','Écoinçon droit (vu de l\'intérieur)',w.gEcD)}</div>`
+     ${p==='garage'?`<p class="muted" style="margin:12px 0 0">À mesurer obligatoirement : sans retombée ni écoinçons, la porte ne peut pas être commandée.</p><div class="f w2" style="margin-top:10px">${inp('gRet','Retombée de linteau (baie → plafond)',w.gRet)}${inp('gProf','Profondeur libre sous plafond',w.gProf)}${inp('gEcG','Écoinçon gauche (vu de l\'intérieur)',w.gEcG)}${inp('gEcD','Écoinçon droit (vu de l\'intérieur)',w.gEcD)}</div>`
       :p==='porte'?'':`<div class="f w2" style="margin-top:10px">${inp('allege','Hauteur d\'allège (sol fini → appui)',w.allege)}${inp('hPoignee','Hauteur de poignée souhaitée (depuis le sol fini)',w.hPoignee)}</div>`}
     </fieldset>`;
   if(bois&&(p==='fen'||p==='porte'))h+=`<fieldset><legend>Bois, ${p==='porte'?'remplissages':'épaisseur de vitrage'}, finition</legend><div class="f w2">
@@ -550,20 +561,20 @@ function formW(w,d){const p=prodOf(w),m=matOf(w,d),bois=m==='bois',t=w.type==='p
     </div></fieldset>`;
   if(p!=='garage')h+=`<fieldset><legend>${p==='porte'?'Vitrage (panneau, fixe, imposte)':'Vitrage'}</legend>${seg('vitType',w.vitType,VITS.map(x=>[x,x.replace(' (voir notes)','')]))}${vitA(w)?`<label style="margin-top:10px">Vitrage voulu<input data-w="vitTxt" value="${esc(w.vitTxt)}" placeholder="dépoli, 44.2/16/4 feuilleté, imprimé, contrôle solaire…"></label>`:''}</fieldset>`;
   if(p==='fen'||p==='coul')h+=`<fieldset><legend>Volet roulant ou brise-soleil</legend>${seg('volet',w.volet,VOLETS.map(x=>[x,x]))}
-     ${hasV(w)?`${isBSO(w)?'':sub('Type de lame')+seg('vLame',w.vLame,LAMES.map(x=>[x,x]))}${sub('Manœuvre et moteur')}${seg('vMan',w.vMan,MANS.map(x=>[x,x]))}${isMot(w)?`${sub('Marque du moteur')}${seg('vMarque',w.vMarque,MARQ.map(x=>[x,x]))}`:''}`:''}</fieldset>`;
+     ${hasV(w)?`${isBSO(w)?'':sub('Type de lame : le même pour tous les volets du chantier')+seg('vLame',w.vLame,LAMES.map(x=>[x,x]))}${sub('Couleur du volet (tablier, coulisses, coffre)')}${seg('vCoul',w.vCoul,VCOUL.map(x=>[x,x]))}${sub('Manœuvre et moteur')}${seg('vMan',w.vMan,MANS.map(x=>[x,x]))}${isMot(w)?`${sub('Marque du moteur')}${seg('vMarque',w.vMarque,MARQ.map(x=>[x,x]))}${w.vMan==='Moteur radio'&&w.vMarque==='Somfy'?'<p class="muted" style="margin:6px 0 0">Somfy radio : gamme io.</p>':''}${sub('Commande du volet')}${seg('vCmd',w.vCmd,VCMD.map(x=>[x,x]))}`:''}`:''}</fieldset>`;
   h+=`<fieldset><legend>Pose</legend><div class="f w2">
      ${p==='garage'?'':`<label>Type de pose<select data-w="pose">${optS(POSES,w.pose)}</select></label>`}
      <label class="ck"><input type="checkbox" data-w="depose"${w.depose?' checked':''}>Dépose de l'existant</label>
     </div><label style="margin-top:10px">Notes : appui, volet, allège, obstacles…<textarea data-w="notes">${esc(w.notes)}</textarea></label></fieldset>`;
   return h}
-const volTxt=w=>hasV(w)?esc(w.volet)+(isBSO(w)?'':' · '+esc(w.vLame))+' · '+esc(w.vMan)+(isMot(w)?' '+esc(w.vMarque):''):esc(w.volet);
-const garTxt=w=>esc(w.gMan)+(w.gMan===GMAN[0]?' '+esc(w.vMarque)+' · '+esc(w.gTel||'?')+' télécommande(s)':'');
+const volTxt=w=>hasV(w)?esc(w.volet)+(isBSO(w)?'':' · '+esc(w.vLame))+' · '+esc(w.vCoul||VCOUL[0])+' · '+esc(w.vMan)+(isMot(w)?' '+esc(w.vMarque)+(w.vMan==='Moteur radio'&&w.vMarque==='Somfy'?' io':'')+' · '+esc(w.vCmd||VCMD[0]):''):esc(w.volet);
+const garTxt=w=>esc(w.gMan)+(w.gMan===GMAN[0]?' '+esc(w.gMarque||GMARQ[0])+' · '+esc(w.gTel||'?')+' télécommande(s)':'');
 function renderRes(){const d=cur();if(!d||!$('#res'))return;const w=d.windows[st.wi];if(!w)return;
   const R=calc(w,d),p=R.kind,m=matOf(w,d);$('#elev').innerHTML=elev(R.w||w,R);
   if(!R.ok){$('#res').innerHTML=`<ul class="al">${R.alerts.map(a=>`<li class="${a.n}">${esc(a.t)}</li>`).join('')}</ul>`;return}
   const kv=[];const K=(a,b)=>kv.push(`<dt>${a}</dt><dd>${b}</dd>`);
   K('Produit',esc(lib(w,d)));
-  if(p==='garage'){K('Couleur',esc(w.coulExt||'à préciser'));K('Panneaux',esc(w.gMotif)+' · '+esc(w.gFin));K('Manœuvre',garTxt(w));
+  if(p==='garage'){K('Ouverture',esc(w.gOuv||GOUV[0]));K('Couleur',esc(w.coulExt||d.coulExt||'à préciser'));K('Panneaux',esc(w.gMotif)+' · '+esc(w.gFin));K('Manœuvre',garTxt(w));
     K('Retombée',w.gRet?mm(num(w.gRet))+' mm':'à relever');K('Écoinçons','G '+(w.gEcG?mm(num(w.gEcG)):'?')+' · D '+(w.gEcD?mm(num(w.gEcD)):'?')+' mm');K('Profondeur',w.gProf?mm(num(w.gProf))+' mm':'à relever');
     const op=[w.gHub&&'hublots',w.gPort&&'portillon',w.gDev&&'déverrouillage extérieur',w.gPrise?'prise présente':'pas de prise'].filter(Boolean);K('Options',op.join(' · '))}
   else{K('Couleurs','int. '+esc(cI(w,d))+' · ext. '+esc(cE(w,d))+(m==='pvc'&&d.capot?' · capot alu':''));
@@ -572,6 +583,7 @@ function renderRes(){const d=cur();if(!d||!$('#res'))return;const w=d.windows[st
     else{if(p==='coul'){K('Vantaux',esc(mobTxt(w)));K('Sens',esc(mobSens(w)));K('Seuil',esc(w.cSeuil))}
       K('Allège',w.allege!==''?mm(num(w.allege))+' mm':'à relever');
       K('Poignée',w.hPoignee?mm(num(w.hPoignee))+' mm du sol'+(num(w.allege)>0&&num(w.hPoignee)>num(w.allege)?' · '+mm(num(w.hPoignee)-num(w.allege))+' mm depuis l\'appui':''):'hauteur standard');
+      if(m!=='bois')K('Quincaillerie',(p==='fen'?(d.paumC?'paumelles cachées · ':'paumelles apparentes · '):'')+'poignées '+esc(d.poigC||POIGC[0]).toLowerCase());
       K('Vitrage',esc(vitLib(w))+(d.pbois?' · petits bois':''));K(isBSO(w)?'Brise-soleil':'Volet roulant',volTxt(w))}
     if(R.bois){for(const l of R.leaves)K(esc(l.nom),`${mm(l.L)} × ${mm(l.H)} · ${l.role==='OB'?'OB':l.role==='FR'?'française':l.role==='SF'?'semi-fixe':l.role==='FIX'?'fixe':'porte'} · ~${l.kg} kg`);
       for(const f of R.fills)K((f.c.pan?'Panneau ':'Vitrage ')+esc(f.leaf.toLowerCase()),`${f.n*R.q} × ${mm(f.Lc)} × ${mm(f.Hc)} mm`)}}
@@ -636,13 +648,13 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act],[data-seg],[data-dseg]');if(!b){st.arm=null;return}
   const d=cur(),a=b.dataset.act;
   if(b.dataset.dseg){d[b.dataset.dseg]=b.dataset.v;touch();renderSaisie();renderSel();return}
-  if(b.dataset.seg){const w=d.windows[st.wi],k=b.dataset.seg,v=b.dataset.v;w[k]=v;if(k==='vitType'&&/^Autre/.test(v))setTimeout(()=>{const e=$('[data-w="vitTxt"]');if(e)e.focus()},0);if(k==='prod'){if(v==='coul'&&!w.mat)w.mat='alu';if(v==='fen'&&w.type==='porte')w.type='double';if(v==='porte'&&w.mat==='bois')w.type='porte'}touch();renderSaisie();return}
+  if(b.dataset.seg){const w=d.windows[st.wi],k=b.dataset.seg,v=b.dataset.v;w[k]=v;if(k==='vLame'&&d.windows.length>1){for(const x of d.windows)x.vLame=v;toast('Lame '+v+' appliquée à tous les volets du chantier')}if(k==='vitType'&&/^Autre/.test(v))setTimeout(()=>{const e=$('[data-w="vitTxt"]');if(e)e.focus()},0);if(k==='prod'){if(v==='coul'&&!w.mat)w.mat='alu';if(v==='fen'&&w.type==='porte')w.type='double';if(v==='porte'&&w.mat==='bois')w.type='porte'}touch();renderSaisie();return}
   if(a!=='delw'&&a!=='deld'){st.arm=null;for(const x of $$('.btn.arm'))x.classList.remove('arm')}
   if(a==='newd'){const n=newDossier();st.D.set(n.id,n);st.cur=n.id;st.wi=0;save(true);renderSel();location.hash='#saisie';route();toast('Chantier créé')}
   else if(a==='deld'&&d){if(st.arm!=='deld'){st.arm='deld';b.classList.add('arm');b.textContent='Confirmer : supprimer le chantier';return}
     st.D.delete(d.id);st.cur=[...st.D.keys()][0]||null;st.arm=null;save(true);renderSel();route();toast('Chantier supprimé')}
   else if(a==='selw'){st.wi=+b.dataset.i;if(b.dataset.go)location.hash='#saisie';renderSaisie()}
-  else if(a==='addw'&&d){const last=d.windows[d.windows.length-1],w=newWin(d.windows.length+1);if(last)Object.assign(w,{vitType:last.vitType,volet:last.volet,vLame:last.vLame,vMan:last.vMan,vMarque:last.vMarque,ess:last.ess,fin:last.fin,teinte:last.teinte,vit:last.vit,pose:last.pose,depose:last.depose,jeuL:last.jeuL,jeuH:last.jeuH});d.windows.push(w);st.wi=d.windows.length-1;touch();renderSaisie();const r=$('[data-w="piece"]');if(r)r.focus()}
+  else if(a==='addw'&&d){const last=d.windows[d.windows.length-1],w=newWin(d.windows.length+1);if(last)Object.assign(w,{vitType:last.vitType,volet:last.volet,vLame:last.vLame,vMan:last.vMan,vMarque:last.vMarque,vCmd:last.vCmd||VCMD[0],vCoul:last.vCoul||VCOUL[0],ess:last.ess,fin:last.fin,teinte:last.teinte,vit:last.vit,pose:last.pose,depose:last.depose,jeuL:last.jeuL,jeuH:last.jeuH});d.windows.push(w);st.wi=d.windows.length-1;touch();renderSaisie();const r=$('[data-w="piece"]');if(r)r.focus()}
   else if(a==='dupw'&&d){d.windows.splice(st.wi+1,0,newWin(d.windows.length+1,d.windows[st.wi]));st.wi++;touch();renderSaisie();toast('Menuiserie dupliquée')}
   else if(a==='delw'&&d){if(st.arm!=='delw'){st.arm='delw';b.classList.add('arm');b.textContent='Confirmer la suppression';return}
     d.windows.splice(st.wi,1);if(!d.windows.length)d.windows.push(newWin(1));st.wi=Math.max(0,st.wi-1);st.arm=null;touch();renderSaisie()}
